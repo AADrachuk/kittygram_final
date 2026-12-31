@@ -39,9 +39,10 @@ jobs:
           POSTGRES_DB: django_db
           DB_HOST: 127.0.0.1
           DB_PORT: 5432
+          SECRET_KEY: test-secret-key-for-ci
         run: |
-          cd backend/
-          python manage.py test
+          pip install pytest pytest-django
+          pytest
 
   build_and_push_to_docker_hub:
     name: Build and push Docker images
