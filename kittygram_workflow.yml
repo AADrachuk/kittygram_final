@@ -1,0 +1,112 @@
+name: Kittygram workflow
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  tests:
+    name: Tests and linter
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:13.10
+        env:
+          POSTGRES_USER: django_user
+          POSTGRES_PASSWORD: django_password
+          POSTGRES_DB: django_db
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install flake8
+        run: pip install flake8 flake8-isort
+      - name: Install dependencies
+        run: pip install -r ./backend/requirements.txt
+      - name: Run flake8
+        run: python -m flake8 backend/
+      - name: Run tests
+        env:
+          POSTGRES_USER: django_user
+          POSTGRES_PASSWORD: django_password
+          POSTGRES_DB: django_db
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          SECRET_KEY: test-secret-key-for-ci
+        run: |
+          pip install pytest pytest-django
+          pytest
+
+  build_and_push_to_docker_hub:
+    name: Build and push Docker images
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Push backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend/
+          push: true
+          platforms: linux/amd64
+          tags: aadrachuk/kittygram_backend:latest
+      - name: Push frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend/
+          push: true
+          platforms: linux/amd64
+          tags: aadrachuk/kittygram_frontend:latest
+      - name: Push gateway
+        uses: docker/build-push-action@v7
+        with:
+          context: ./nginx/
+          push: true
+          platforms: linux/amd64
+          tags: aadrachuk/kittygram_gateway:latest
+
+  deploy:
+    name: Deploy to server
+    runs-on: ubuntu-latest
+    needs: build_and_push_to_docker_hub
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+      - name: Copy docker-compose.yml to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "docker-compose.yml"
+          target: "~/kittygram_final"
+      - name: Executing remote ssh commands
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd ~/kittygram_final
+            docker compose pull
+            docker compose up -d
+            sleep 5
+            docker compose exec backend python manage.py migrate
+            docker compose exec backend python manage.py collectstatic --no-input
