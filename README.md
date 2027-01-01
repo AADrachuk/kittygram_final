@@ -1,26 +1,43 @@
-#  Как работать с репозиторием финального задания
+# Kittygram — сервис для публикации фотографий котиков
 
-## Что нужно сделать
+## Бейдж со статусом последнего прогона
+[![Kittygram workflow](https://github.com/AADrachuk/kittygram_final/actions/workflows/main.yml/badge.svg)](https://github.com/AADrachuk/kittygram_final/actions/workflows/main.yml)
 
-Настроить запуск проекта Kittygram в контейнерах и CI/CD с помощью GitHub Actions
+## Описание проекта
+Каждый пользователь может зарегистрировать страницу со своим профилем и публиковать карточки своих котиков с указанием имени, фотографии, категории цвета и отличительных особенностей (достижений).
 
-## Как проверить работу с помощью автотестов
+Проект доступен по адресу: https://mytesthost2.hopto.org/
 
-В корне репозитория создайте файл tests.yml со следующим содержимым:
-```yaml
-repo_owner: ваш_логин_на_гитхабе
-kittygram_domain: полная ссылка (https://доменное_имя) на ваш проект Kittygram
-taski_domain: полная ссылка (https://доменное_имя) на ваш проект Taski
-dockerhub_username: ваш_логин_на_докерхабе
+## Функциональность
+- регистрация и авторизация пользователей через токен;
+- создание, редактирование и удаление карточек котов;
+- просмотр карточки любого кота с фотографиями и отличительными особенностями;
+- добавление карточек в избранное;
+- панель администратора для управления содеражнием сервиса.
+
+## Стек использованных технологий
+- Бэкенд: Python 3.10.12, Django 4.2, Django REST Framework 5.1.1, PostgreSQL;
+- Фронтенд: React;
+- Серверная часть: Docker, docker compose, gunicorn, Nginx;
+- CI/CD: GitHub Actions, тесты запускаются на каждый пуш, автоматический деплой на сервер при пуше в main, уведомление об успешном деплое в Телеграм.
+
+## Как развернуть проект
+`docker compose -f docker-compose.production.yml up -d`
+`docker compose -f docker-compose.production.yml exec backend python manage.py migrate`
+`docker compose -f docker-compose.production.yml exec backend python manage.py collectstatic --no-input`
+
+## Как заполнить env
+```
+SECRET_KEY=секретный Django (генерируется get_random_secret_key() из django.core.management.utils)
+DEBUG=False
+ALLOWED_HOSTS=localhost,127.0.0.1,mytesthost2.hopto.org
+
+POSTGRES_USER=django_user
+POSTGRES_PASSWORD=пароль
+POSTGRES_DB=django
+DB_HOST=db
+DB_PORT=5432
 ```
 
-Скопируйте содержимое файла `.github/workflows/main.yml` в файл `kittygram_workflow.yml` в корневой директории проекта.
-
-Для локального запуска тестов создайте виртуальное окружение, установите в него зависимости из backend/requirements.txt и запустите в корневой директории проекта `pytest`.
-
-## Чек-лист для проверки перед отправкой задания
-
-- Проект Taski доступен по доменному имени, указанному в `tests.yml`.
-- Проект Kittygram доступен по доменному имени, указанному в `tests.yml`.
-- Пуш в ветку main запускает тестирование и деплой Kittygram, а после успешного деплоя вам приходит сообщение в телеграм.
-- В корне проекта есть файл `kittygram_workflow.yml`.
+## Автор 
+[AADrachuk](https://github.com/AADrachuk)
